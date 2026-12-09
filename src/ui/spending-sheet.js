@@ -39,7 +39,7 @@ export function openSpendingSheet(entry = null) {
           <p class="field-error" data-error="amount"></p>
         </div>
         <div class="field">
-          <label class="field-label" for="sp-note">Note <span class="opt">optional</span></label>
+          <label class="field-label" for="sp-note">Note <span class="opt">(optional)</span></label>
           <input class="input" id="sp-note" name="note" maxlength="80" autocomplete="off" placeholder="Lunch, transport, data…" value="${escapeHtml(
             values.note
           )}" />
