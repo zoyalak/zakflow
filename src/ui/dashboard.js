@@ -82,7 +82,7 @@ export function renderDashboard(root, state) {
       </div>
 
       <div class="split split--single">
-        <div><span>Spent so far</span><strong>${fmt(week.spent)}</strong></div>
+        <div><span>Spent so far</span><strong>${hidden.weekLeft ? MASK : fmt(week.spent)}</strong></div>
       </div>
 
       ${progressBar(ratio, 'week-progress', over)}
