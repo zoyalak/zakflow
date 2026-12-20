@@ -543,6 +543,45 @@ svg {
   text-transform: uppercase;
   color: var(--hero-muted);
 }
+.hero-money {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 8px;
+}
+.hero-money .hero-amount {
+  margin-top: 0;
+}
+.eye-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--muted);
+  transition: transform 0.16s var(--ease), color 0.18s, background-color 0.18s;
+}
+.eye-btn:active {
+  transform: scale(0.94);
+}
+.eye-btn:hover {
+  color: var(--text);
+}
+.eye-btn .ico {
+  width: 18px;
+  height: 18px;
+}
+.eye-btn--hero {
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--hero-text);
+}
+.eye-btn--hero:hover {
+  color: var(--hero-text);
+  background: rgba(255, 255, 255, 0.2);
+}
 .hero-amount {
   margin-top: 8px;
   font-size: clamp(37px, 10.5vw, 46px);
@@ -715,6 +754,21 @@ svg {
 }
 .week-left {
   margin-top: 16px;
+}
+.week-left-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 34px;
+}
+.week-left-head .eye-btn {
+  width: 30px;
+  height: 30px;
+}
+.week-left-head .eye-btn .ico {
+  width: 16px;
+  height: 16px;
 }
 .label {
   font-size: 12.5px;

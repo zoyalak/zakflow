@@ -1,6 +1,7 @@
 /** dashboard.js — remaining balance, this week's budget and a quick add. */
 
 import { computePlan } from '../calc.js';
+import { actions } from '../state.js';
 import { formatDay, formatDayYear, formatMoney, daysInWeekLeft, plural, weekRange } from '../utils.js';
 import { toISO } from '../dates.js';
 import { animateMoney, animateProgress } from './fx.js';
@@ -25,12 +26,17 @@ export function renderDashboard(root, state) {
   const over = week.left < 0;
   const daysLeft = daysInWeekLeft(week.endISO);
   const recent = week.entries.slice(-3).reverse();
+  const MASK = '\u2022\u2022\u2022\u2022\u2022\u2022';
+  const hidden = {
+    balance: Boolean(state.settings.hideBalance),
+    weekLeft: Boolean(state.settings.hideWeekLeft),
+  };
 
   const banners = [];
   if (plan.overBudget) {
     banners.push(`<div class="banner" role="alert">${icon('alert')}<div><strong>This money won't last until ${formatDayYear(
       plan.endDate
-    )}.</strong> You're ${fmt(Math.abs(plan.remaining))} over — add money or shorten the plan.</div></div>`);
+    )}.</strong> You're ${hidden.balance ? MASK : fmt(Math.abs(plan.remaining))} over — add money or shorten the plan.</div></div>`);
   } else if (plan.endDatePassed) {
     banners.push(`<div class="banner banner--warn" role="alert">${icon('alert')}<div><strong>Your end date has passed.</strong> Reload to add money and set a new date.</div></div>`);
   }
@@ -46,7 +52,10 @@ export function renderDashboard(root, state) {
         <span class="hero-label">Remaining balance</span>
         <button type="button" class="pill pill--accent" data-reload>${icon('reload')}<span>Reload</span></button>
       </div>
-      <div class="hero-amount" data-fx-money="balance" data-value="${plan.remaining}">${fmt(plan.remaining)}</div>
+      <div class="hero-money">
+        <div class="hero-amount" data-fx-money="balance" data-value="${plan.remaining}" data-hidden="${hidden.balance}">${hidden.balance ? MASK : fmt(plan.remaining)}</div>
+        <button type="button" class="eye-btn eye-btn--hero" data-hide="hideBalance" aria-pressed="${hidden.balance}" aria-label="${hidden.balance ? 'Show remaining balance' : 'Hide remaining balance'}">${icon(hidden.balance ? 'eyeOff' : 'eye')}</button>
+      </div>
       <div class="hero-until">${icon('flag')}<span>until <strong>${formatDayYear(plan.endDate)}</strong></span></div>
       <div class="hero-stats">
         <div class="hero-stat"><span>${plan.weeksLeft}</span><small>${plural(plan.weeksLeft, 'week left', 'weeks left')}</small></div>
@@ -65,8 +74,11 @@ export function renderDashboard(root, state) {
       </div>
 
       <div class="week-left">
-        <p class="label">Left to spend</p>
-        <p class="big ${over ? 'is-over' : ''}" data-fx-money="week-left" data-value="${week.left}">${fmt(week.left)}</p>
+        <div class="week-left-head">
+          <p class="label">Left to spend</p>
+          <button type="button" class="eye-btn" data-hide="hideWeekLeft" aria-pressed="${hidden.weekLeft}" aria-label="${hidden.weekLeft ? 'Show left to spend' : 'Hide left to spend'}">${icon(hidden.weekLeft ? 'eyeOff' : 'eye')}</button>
+        </div>
+        <p class="big ${over && !hidden.weekLeft ? 'is-over' : ''}" data-fx-money="week-left" data-value="${week.left}" data-hidden="${hidden.weekLeft}">${hidden.weekLeft ? MASK : fmt(week.left)}</p>
       </div>
 
       <div class="split split--single">
@@ -76,7 +88,7 @@ export function renderDashboard(root, state) {
       ${progressBar(ratio, 'week-progress', over)}
       <div class="progress-meta">
         <span>${Math.round(ratio * 100)}% used</span>
-        <span>${over ? `${fmt(Math.abs(week.left))} over` : `${fmt(week.left)} still available`}</span>
+        <span>${hidden.weekLeft ? 'Amount hidden' : over ? `${fmt(Math.abs(week.left))} over` : `${fmt(week.left)} still available`}</span>
       </div>
 
       <button type="button" class="btn btn--primary btn--block week-add" data-add>${icon('plus')} Add spending</button>
@@ -95,7 +107,14 @@ export function renderDashboard(root, state) {
   </section>`;
 
   root.querySelectorAll('[data-fx-money]').forEach((el) => {
+    if (el.dataset.hidden === 'true') return;
     animateMoney(el, el.dataset.fxMoney, Number(el.dataset.value), fmt);
+  });
+  root.querySelectorAll('[data-hide]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const key = button.dataset.hide;
+      actions.updateSettings({ [key]: !state.settings[key] });
+    });
   });
   root.querySelectorAll('[data-fx-progress]').forEach((el) => {
     animateProgress(el, el.dataset.fxProgress, Number(el.dataset.ratio));
