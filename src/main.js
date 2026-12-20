@@ -5,6 +5,10 @@ import { toast } from './ui/toast.js';
 
 startApp();
 
+// No double-tap or pinch zoom: the app is sized for the phone screen as it is.
+document.addEventListener('gesturestart', (event) => event.preventDefault());
+document.addEventListener('dblclick', (event) => event.preventDefault(), { passive: false });
+
 if ('serviceWorker' in navigator) {
   // The very first install claims the page without a reload; every later
   // update (a new deploy) swaps in and the app reloads itself once.
