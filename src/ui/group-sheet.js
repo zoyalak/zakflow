@@ -19,17 +19,15 @@ export function openGroupSheet() {
     const currency = state.settings.currency;
     const fmt = (value) => formatMoney(value, currency);
     const openWeeks = plan.weeks.filter((week) => !week.isPast);
-    const groupByWeek = new Map();
-    for (const group of plan.groups) {
-      for (const week of group.weeks) groupByWeek.set(week.startISO, group);
-    }
-    // Forget selected weeks that no longer exist (a week can roll into the past).
-    const openKeys = new Set(openWeeks.map((week) => week.startISO));
+    // Grouped weeks are shown inside their group only. The pick list holds the
+    // free weeks, so a week cannot land in two groups by accident.
+    const groupedKeys = new Set(plan.groups.flatMap((group) => group.weekKeys));
+    const freeWeeks = openWeeks.filter((week) => !groupedKeys.has(week.startISO));
+    const freeKeys = new Set(freeWeeks.map((week) => week.startISO));
     for (const key of [...selected]) {
-      if (!openKeys.has(key)) selected.delete(key);
+      if (!freeKeys.has(key)) selected.delete(key);
     }
-
-    const picked = openWeeks.filter((week) => selected.has(week.startISO));
+    const picked = freeWeeks.filter((week) => selected.has(week.startISO));
     const total = picked.reduce((sum, week) => sum + week.budget, 0);
     const spent = picked.reduce((sum, week) => sum + week.spent, 0);
     const enough = picked.length >= 2;
@@ -43,12 +41,24 @@ export function openGroupSheet() {
              <div class="pick-list">
                ${plan.groups
                  .map(
-                   (group) => `<div class="group-row">
-                     <div class="group-row-text">
-                       <strong>${weekRange(group.startISO, group.endISO)}</strong>
-                       <span>${group.count}-week group · ${fmt(group.left)} left of ${fmt(group.budget)}</span>
+                   (group) => `<div class="group-card">
+                     <div class="group-row">
+                       <div class="group-row-text">
+                         <strong>${weekRange(group.startISO, group.endISO)}</strong>
+                         <span>${group.count}-week group · ${fmt(group.left)} left of ${fmt(group.budget)}</span>
+                       </div>
+                       <button type="button" class="link-btn" data-ungroup="${escapeHtml(group.id)}">Ungroup</button>
                      </div>
-                     <button type="button" class="link-btn" data-ungroup="${escapeHtml(group.id)}">Ungroup</button>
+                     <div class="group-members">
+                       ${group.weeks
+                         .map(
+                           (week) => `<div class="group-member">
+                             <span>${weekRange(week.startISO, week.endISO)}${week.isCurrent ? ' · This week' : ''}</span>
+                             <span>${fmt(week.budget)}${week.spent > 0 ? ` · ${fmt(week.spent)} spent` : ''}</span>
+                           </div>`
+                         )
+                         .join('')}
+                     </div>
                    </div>`
                  )
                  .join('')}
@@ -56,24 +66,28 @@ export function openGroupSheet() {
           : ''
       }
       <p class="pick-label">${hasGroups ? 'Pick more weeks' : 'Pick weeks'}</p>
-      <div class="pick-list">
-        ${openWeeks
-          .map((week) => {
-            const on = selected.has(week.startISO);
-            const group = groupByWeek.get(week.startISO);
-            return `<button type="button" class="pick-row ${on ? 'is-on' : ''}" role="checkbox" aria-checked="${on}" data-pick="${escapeHtml(
-              week.startISO
-            )}">
-              <span class="pick-box">${on ? icon('check') : ''}</span>
-              <span class="pick-text">
-                <span class="pick-title">${weekRange(week.startISO, week.endISO)}${week.isCurrent ? ' · This week' : ''}</span>
-                <span class="pick-sub">${fmt(week.budget)}${week.spent > 0 ? ` · ${fmt(week.spent)} spent` : ''}</span>
-              </span>
-              ${group ? `<span class="chip chip--accent pick-chip">Grouped</span>` : ''}
-            </button>`;
-          })
-          .join('')}
-      </div>
+      ${
+        freeWeeks.length
+          ? `<div class="pick-list">
+               ${freeWeeks
+                 .map((week) => {
+                   const on = selected.has(week.startISO);
+                   return `<button type="button" class="pick-row ${on ? 'is-on' : ''}" role="checkbox" aria-checked="${on}" data-pick="${escapeHtml(
+                     week.startISO
+                   )}">
+                     <span class="pick-box">${on ? icon('check') : ''}</span>
+                     <span class="pick-text">
+                       <span class="pick-title">${weekRange(week.startISO, week.endISO)}${week.isCurrent ? ' · This week' : ''}</span>
+                       <span class="pick-sub">${fmt(week.budget)}${week.spent > 0 ? ` · ${fmt(week.spent)} spent` : ''}</span>
+                     </span>
+                   </button>`;
+                 })
+                 .join('')}
+             </div>`
+          : `<p class="pick-empty">${
+              hasGroups ? 'Every open week is already in a group. Ungroup one to change it.' : 'There are no open weeks to group.'
+            }</p>`
+      }
       <div class="ob-preview ob-preview--compact" data-preview>
         <span class="ob-preview-label">${enough ? `${picked.length} weeks together` : 'Group budget'}</span>
         <strong class="ob-preview-value">${enough ? fmt(total) : '—'}</strong>

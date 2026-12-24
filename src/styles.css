@@ -1216,15 +1216,43 @@ svg {
   gap: 8px;
   margin-top: 8px;
 }
+.group-card {
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--accent-soft);
+  border: 1px solid color-mix(in srgb, var(--accent) 32%, transparent);
+}
 .group-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 11px 12px;
-  border-radius: 14px;
-  background: var(--accent-soft);
-  border: 1px solid color-mix(in srgb, var(--accent) 32%, transparent);
+}
+.group-members {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid color-mix(in srgb, var(--accent) 22%, transparent);
+}
+.group-member {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 11.5px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.group-member span:last-child {
+  flex: none;
+  text-align: right;
+}
+.pick-empty {
+  margin: 10px 2px 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--muted);
 }
 .group-row-text {
   display: flex;
@@ -1244,13 +1272,7 @@ svg {
   flex: none;
   color: var(--muted);
 }
-.pick-chip {
-  flex: none;
-  margin-left: auto;
-  min-height: 22px;
-  padding: 0 8px;
-  font-size: 10.5px;
-}
+
 .pick-row {
   display: flex;
   align-items: center;
