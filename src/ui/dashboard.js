@@ -22,8 +22,12 @@ export function renderDashboard(root, state) {
     budget: 0,
     left: 0,
   };
-  const ratio = week.budget > 0 ? week.spent / week.budget : week.spent > 0 ? 1 : 0;
-  const over = week.left < 0;
+  // A grouped week spends from the group's shared pot, so the card shows the
+  // group's totals when this week belongs to a group.
+  const group = plan.currentGroup || null;
+  const pool = group || week;
+  const ratio = pool.budget > 0 ? pool.spent / pool.budget : pool.spent > 0 ? 1 : 0;
+  const over = pool.left < 0;
   const daysLeft = daysInWeekLeft(week.endISO);
   const recent = week.entries.slice(-3).reverse();
   const MASK = '\u2022\u2022\u2022\u2022\u2022\u2022';
@@ -67,8 +71,8 @@ export function renderDashboard(root, state) {
     <div class="card week-card">
       <div class="card-head">
         <div>
-          <p class="eyebrow">This week</p>
-          <h2 class="week-range">${weekRange(week.startISO, week.endISO)}</h2>
+          <p class="eyebrow">${group ? `This week · ${group.count}-week group` : 'This week'}</p>
+          <h2 class="week-range">${weekRange(pool.startISO, pool.endISO)}</h2>
         </div>
         <span class="chip">${daysLeft === 0 ? 'Last day' : `${daysLeft} ${plural(daysLeft, 'day', 'days')} left`}</span>
       </div>
@@ -78,17 +82,17 @@ export function renderDashboard(root, state) {
           <p class="label">Left to spend</p>
           <button type="button" class="eye-btn" data-hide="hideWeekLeft" aria-pressed="${hidden.weekLeft}" aria-label="${hidden.weekLeft ? 'Show left to spend' : 'Hide left to spend'}">${icon(hidden.weekLeft ? 'eyeOff' : 'eye')}</button>
         </div>
-        <p class="big ${over && !hidden.weekLeft ? 'is-over' : ''}" data-fx-money="week-left" data-value="${week.left}" data-hidden="${hidden.weekLeft}">${hidden.weekLeft ? MASK : fmt(week.left)}</p>
+        <p class="big ${over && !hidden.weekLeft ? 'is-over' : ''}" data-fx-money="week-left" data-value="${pool.left}" data-hidden="${hidden.weekLeft}">${hidden.weekLeft ? MASK : fmt(pool.left)}</p>
       </div>
 
       <div class="split split--single">
-        <div><span>Spent so far</span><strong>${hidden.weekLeft ? MASK : fmt(week.spent)}</strong></div>
+        <div><span>Spent so far</span><strong>${hidden.weekLeft ? MASK : fmt(pool.spent)}</strong></div>
       </div>
 
       ${progressBar(ratio, 'week-progress', over)}
       <div class="progress-meta">
         <span>${Math.round(ratio * 100)}% used</span>
-        <span>${hidden.weekLeft ? 'Amount hidden' : over ? `${fmt(Math.abs(week.left))} over` : `${fmt(week.left)} still available`}</span>
+        <span>${hidden.weekLeft ? 'Amount hidden' : over ? `${fmt(Math.abs(pool.left))} over` : `${fmt(pool.left)} still available`}</span>
       </div>
 
       <button type="button" class="btn btn--primary btn--block week-add" data-add>${icon('plus')} Add spending</button>

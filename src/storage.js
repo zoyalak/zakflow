@@ -28,6 +28,7 @@ export function emptyState() {
     initialAmount: 0,
     entries: [],
     reloads: [],
+    groups: [],
     settings: { currency: DEFAULT_CURRENCY, weekStartDay: 6, theme: systemTheme() },
   };
 }
@@ -60,6 +61,23 @@ function normalizeReload(raw) {
     date: isValidISO(raw.date) ? raw.date : toISO(new Date()),
     createdAt: typeof raw.createdAt === 'string' ? raw.createdAt : undefined,
   };
+}
+
+/** Week groups: each group is a set of week start dates that share one pot. */
+function normalizeGroups(raw) {
+  if (!Array.isArray(raw)) return [];
+  const used = new Set();
+  const groups = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const keys = [...new Set(Array.isArray(item.weekKeys) ? item.weekKeys : [])]
+      .filter((key) => isValidISO(key) && !used.has(key))
+      .sort();
+    if (keys.length < 2) continue;
+    keys.forEach((key) => used.add(key));
+    groups.push({ id: typeof item.id === 'string' && item.id ? item.id : uid(), weekKeys: keys });
+  }
+  return groups;
 }
 
 /** Bring older schemas forward. Each step is additive so no data is dropped. */
@@ -102,6 +120,7 @@ export function normalize(raw) {
   state.onboarded = data.onboarded === true;
   state.entries = Array.isArray(data.entries) ? data.entries.map(normalizeSpend).filter(Boolean) : [];
   state.reloads = Array.isArray(data.reloads) ? data.reloads.map(normalizeReload).filter(Boolean) : [];
+  state.groups = normalizeGroups(data.groups);
   state.initialAmount = normalizeAmount(data.initialAmount);
 
   if (!CURRENCIES.some((currency) => currency.code === state.settings.currency)) {

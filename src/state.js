@@ -61,6 +61,7 @@ export const actions = {
       initialAmount: Math.round(amount * 100) / 100,
       entries: [],
       reloads: [],
+      groups: [],
     });
   },
 
@@ -117,6 +118,25 @@ export const actions = {
       endDate,
     });
     return reload;
+  },
+
+  /** Pool the chosen weeks into one group. A week can only be in one group. */
+  groupWeeks(weekKeys) {
+    const chosen = [...new Set(weekKeys || [])].sort();
+    if (chosen.length < 2) return null;
+    const chosenSet = new Set(chosen);
+    const kept = (state.groups || [])
+      .map((group) => ({ ...group, weekKeys: group.weekKeys.filter((key) => !chosenSet.has(key)) }))
+      .filter((group) => group.weekKeys.length >= 2);
+    const group = { id: uid(), weekKeys: chosen };
+    commit({ ...state, groups: [...kept, group] });
+    return group;
+  },
+
+  ungroup(id) {
+    const groups = state.groups || [];
+    if (!groups.some((group) => group.id === id)) return;
+    commit({ ...state, groups: groups.filter((group) => group.id !== id) });
   },
 
   updateSettings(patch) {

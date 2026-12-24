@@ -1,10 +1,13 @@
 /** weeks.js — the timeline: upcoming budgets on top, locked past weeks below. */
 
 import { computePlan } from '../calc.js';
-import { formatMoney, plural, weekRange } from '../utils.js';
+import { actions } from '../state.js';
+import { escapeHtml, formatMoney, plural, weekRange } from '../utils.js';
 import { icon } from './icons.js';
 import { progressBar } from './parts.js';
 import { animateProgress } from './fx.js';
+import { openGroupSheet } from './group-sheet.js';
+import { toast } from './toast.js';
 
 export function renderWeeks(root, state) {
   const plan = computePlan(state);
@@ -13,6 +16,11 @@ export function renderWeeks(root, state) {
 
   const active = plan.weeks.filter((week) => !week.isPast);
   const past = plan.weeks.filter((week) => week.isPast).reverse();
+
+  const groupByWeek = new Map();
+  for (const group of plan.groups) {
+    for (const week of group.weeks) groupByWeek.set(week.startISO, group);
+  }
 
   const banner = plan.overBudget
     ? `<div class="banner" role="alert">${icon('alert')}<div><strong>The money doesn't reach your end date.</strong> Each remaining week needs ${fmt(
@@ -50,6 +58,57 @@ export function renderWeeks(root, state) {
     </div>`;
   };
 
+  // A group shows one shared pot on top and each member week underneath.
+  const renderGroup = (group) => {
+    const ratio = group.budget > 0 ? group.spent / group.budget : group.spent > 0 ? 1 : 0;
+    const over = group.left < 0;
+    const modifier = group.isCurrent ? 'is-current' : 'is-future';
+    const members = group.weeks
+      .map((week) => {
+        const weekRatio = week.budget > 0 ? week.spent / week.budget : week.spent > 0 ? 1 : 0;
+        return `<div class="wg-week ${week.isCurrent ? 'is-current' : ''}">
+          <div class="wg-week-top">
+            <span class="wg-week-range">${weekRange(week.startISO, week.endISO)}</span>
+            <span class="chip ${week.isCurrent ? 'chip--accent' : 'chip--muted'}">${week.isCurrent ? 'Now' : 'Upcoming'}</span>
+          </div>
+          <div class="wg-week-bottom">
+            <span>${fmt(week.spent)} spent</span>
+            <span>share ${fmt(week.budget)}</span>
+          </div>
+          ${week.isCurrent ? progressBar(weekRatio, `tl-progress-${week.startISO}`, week.left < 0) : ''}
+        </div>`;
+      })
+      .join('');
+
+    return `<div class="tl-row tl-row--group ${modifier}">
+      <span class="tl-node" aria-hidden="true">${icon('group')}</span>
+      <div class="tl-card tl-card--group">
+        <div class="tl-top">
+          <span class="tl-range">${weekRange(group.startISO, group.endISO)}</span>
+          <span class="chip ${group.isCurrent ? 'chip--accent' : ''}">${group.count}-week group</span>
+        </div>
+        <div class="tl-bottom">
+          <span class="tl-amount">${fmt(group.left)}</span>
+          <span class="tl-spent">left of ${fmt(group.budget)} · ${fmt(group.spent)} spent</span>
+        </div>
+        ${progressBar(ratio, `group-${group.id}`, over)}
+        <div class="wg-weeks">${members}</div>
+        <button type="button" class="link-btn wg-ungroup" data-ungroup="${escapeHtml(group.id)}">${icon('close')} Ungroup</button>
+      </div>
+    </div>`;
+  };
+
+  const shownGroups = new Set();
+  const activeMarkup = active
+    .map((week) => {
+      const group = groupByWeek.get(week.startISO);
+      if (!group) return renderRow(week);
+      if (shownGroups.has(group.id)) return '';
+      shownGroups.add(group.id);
+      return renderGroup(group);
+    })
+    .join('');
+
   root.innerHTML = `<section class="view">
     <header class="view-head">
       <p class="eyebrow">The plan</p>
@@ -63,8 +122,15 @@ export function renderWeeks(root, state) {
 
     ${banner}
 
-    <h2 class="timeline-title">Now &amp; next</h2>
-    <div class="timeline">${active.map(renderRow).join('')}</div>
+    <div class="section-head">
+      <h2>Now &amp; next</h2>
+      ${
+        active.length >= 2
+          ? `<button type="button" class="link-btn" data-group-open>${icon('group')} Group weeks</button>`
+          : ''
+      }
+    </div>
+    <div class="timeline">${activeMarkup}</div>
 
     ${
       past.length
@@ -76,5 +142,14 @@ export function renderWeeks(root, state) {
 
   root.querySelectorAll('[data-fx-progress]').forEach((el) => {
     animateProgress(el, el.dataset.fxProgress, Number(el.dataset.ratio));
+  });
+  root.querySelectorAll('[data-group-open]').forEach((button) => {
+    button.addEventListener('click', () => openGroupSheet());
+  });
+  root.querySelectorAll('[data-ungroup]').forEach((button) => {
+    button.addEventListener('click', () => {
+      actions.ungroup(button.dataset.ungroup);
+      toast('Group removed. Each week has its own budget again.');
+    });
   });
 }

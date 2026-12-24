@@ -1143,6 +1143,121 @@ svg {
   margin-top: 12px;
 }
 
+/* Week groups: several weeks sharing one pot */
+.tl-row--group .tl-node {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: transparent;
+}
+.tl-card--group {
+  border-color: color-mix(in srgb, var(--accent) 32%, var(--border));
+}
+.wg-weeks {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.wg-week {
+  padding: 10px 12px;
+  border-radius: 13px;
+  background: var(--surface-2);
+}
+.wg-week.is-current {
+  background: var(--accent-soft);
+}
+.wg-week-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.wg-week-range {
+  font-size: 12.5px;
+  font-weight: 650;
+}
+.wg-week .chip {
+  min-height: 22px;
+  padding: 0 8px;
+  font-size: 10.5px;
+}
+.wg-week-bottom {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 3px;
+  font-size: 11.5px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.wg-week .progress {
+  margin-top: 8px;
+}
+.wg-ungroup {
+  margin-top: 12px;
+  color: var(--muted);
+}
+
+/* Week picker in the group sheet */
+.pick-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 14px;
+}
+.pick-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 11px 12px;
+  border-radius: 14px;
+  background: var(--surface-2);
+  border: 1px solid transparent;
+  text-align: left;
+  transition: border-color 0.16s, background-color 0.16s;
+}
+.pick-row.is-on {
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+}
+.pick-box {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border-radius: 7px;
+  border: 1.5px solid var(--border-strong);
+  background: transparent;
+  color: var(--btn-ink);
+}
+.pick-row.is-on .pick-box {
+  background: var(--accent);
+  border-color: transparent;
+}
+.pick-box .ico {
+  width: 14px;
+  height: 14px;
+}
+.pick-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.pick-title {
+  font-size: 13.5px;
+  font-weight: 650;
+}
+.pick-sub {
+  font-size: 11.5px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
 /* ============================================================
    Settings
    ============================================================ */

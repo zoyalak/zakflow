@@ -128,9 +128,49 @@ export function computePlan(state, today = new Date()) {
     }
   }
 
+  // 5. Week groups. Open weeks the user joined share one pot: their shares are
+  //    added together, so spending more in one week is covered by the other.
+  //    A grouped week that has already ended stays locked and drops out of the
+  //    pot; once only one open week is left, the group simply stops applying.
+  const groupByWeek = new Map();
+  for (const group of state?.groups || []) {
+    for (const key of group?.weekKeys || []) groupByWeek.set(key, group.id);
+  }
+  const groupedOpen = new Map();
+  for (const week of weeks) {
+    if (week.isPast) continue;
+    const id = groupByWeek.get(week.startISO);
+    if (!id) continue;
+    if (!groupedOpen.has(id)) groupedOpen.set(id, []);
+    groupedOpen.get(id).push(week);
+  }
+  const groups = [];
+  for (const [id, members] of groupedOpen) {
+    if (members.length < 2) continue;
+    for (const week of members) week.groupId = id;
+    const budget = members.reduce((sum, week) => sum + week.budget, 0);
+    const spent = members.reduce((sum, week) => sum + week.spent, 0);
+    groups.push({
+      id,
+      weeks: members,
+      weekKeys: members.map((week) => week.startISO),
+      count: members.length,
+      startISO: members[0].startISO,
+      endISO: members[members.length - 1].endISO,
+      budget,
+      spent,
+      left: budget - spent,
+      isCurrent: members.some((week) => week.isCurrent),
+    });
+  }
+  groups.sort((a, b) => a.startISO.localeCompare(b.startISO));
+
   const currentWeek = weeks.find((week) => week.isCurrent) || weeks[weeks.length - 1] || null;
+  const currentGroup = currentWeek ? groups.find((group) => group.weeks.includes(currentWeek)) || null : null;
 
   return {
+    groups,
+    currentGroup,
     totalBalance,
     totalSpent,
     remaining,

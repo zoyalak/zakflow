@@ -18,8 +18,12 @@ export function renderWeek(root, state) {
     return;
   }
 
-  const ratio = week.budget > 0 ? week.spent / week.budget : week.spent > 0 ? 1 : 0;
-  const over = week.left < 0;
+  // When this week is grouped, its money is shared with the other weeks in
+  // the group, so the chips and progress follow the group's pot.
+  const group = plan.currentGroup || null;
+  const pool = group || week;
+  const ratio = pool.budget > 0 ? pool.spent / pool.budget : pool.spent > 0 ? 1 : 0;
+  const over = pool.left < 0;
 
   // Running total follows chronological order; the list below groups by day.
   let running = 0;
@@ -62,9 +66,11 @@ export function renderWeek(root, state) {
         </div>
         <div class="summary-side">
           <span class="chip ${over ? 'chip--warn' : 'chip--accent'}">${
-            over ? `${fmt(Math.abs(week.left))} over` : `${fmt(week.left)} left`
+            over ? `${fmt(Math.abs(pool.left))} over` : `${fmt(pool.left)} left`
           }</span>
-          <span class="chip chip--muted">${fmt(week.budget)} budget</span>
+          <span class="chip chip--muted">${
+            group ? `${group.count}-week group` : `${fmt(week.budget)} budget`
+          }</span>
         </div>
       </div>
       ${progressBar(ratio, 'week-view-progress', over)}
