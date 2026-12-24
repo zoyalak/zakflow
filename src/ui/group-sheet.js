@@ -8,26 +8,59 @@ import { openModal, sheetHeading } from './modal.js';
 import { toast } from './toast.js';
 
 export function openGroupSheet() {
-  const state = getState();
-  const plan = computePlan(state);
-  const currency = state.settings.currency;
-  const fmt = (value) => formatMoney(value, currency);
-  const openWeeks = plan.weeks.filter((week) => !week.isPast);
   const selected = new Set();
   let modal = null;
 
+  // Every draw reads the latest state, so a new group shows up straight away
+  // and the sheet stays open for the next one.
   const draw = () => {
+    const state = getState();
+    const plan = computePlan(state);
+    const currency = state.settings.currency;
+    const fmt = (value) => formatMoney(value, currency);
+    const openWeeks = plan.weeks.filter((week) => !week.isPast);
+    const groupByWeek = new Map();
+    for (const group of plan.groups) {
+      for (const week of group.weeks) groupByWeek.set(week.startISO, group);
+    }
+    // Forget selected weeks that no longer exist (a week can roll into the past).
+    const openKeys = new Set(openWeeks.map((week) => week.startISO));
+    for (const key of [...selected]) {
+      if (!openKeys.has(key)) selected.delete(key);
+    }
+
     const picked = openWeeks.filter((week) => selected.has(week.startISO));
     const total = picked.reduce((sum, week) => sum + week.budget, 0);
     const spent = picked.reduce((sum, week) => sum + week.spent, 0);
     const enough = picked.length >= 2;
+    const hasGroups = plan.groups.length > 0;
 
     modal.body.innerHTML = `
       ${sheetHeading('Group weeks', 'Pick two or more weeks. Their money is added into one shared budget.')}
+      ${
+        hasGroups
+          ? `<p class="pick-label">Your groups</p>
+             <div class="pick-list">
+               ${plan.groups
+                 .map(
+                   (group) => `<div class="group-row">
+                     <div class="group-row-text">
+                       <strong>${weekRange(group.startISO, group.endISO)}</strong>
+                       <span>${group.count}-week group · ${fmt(group.left)} left of ${fmt(group.budget)}</span>
+                     </div>
+                     <button type="button" class="link-btn" data-ungroup="${escapeHtml(group.id)}">Ungroup</button>
+                   </div>`
+                 )
+                 .join('')}
+             </div>`
+          : ''
+      }
+      <p class="pick-label">${hasGroups ? 'Pick more weeks' : 'Pick weeks'}</p>
       <div class="pick-list">
         ${openWeeks
           .map((week) => {
             const on = selected.has(week.startISO);
+            const group = groupByWeek.get(week.startISO);
             return `<button type="button" class="pick-row ${on ? 'is-on' : ''}" role="checkbox" aria-checked="${on}" data-pick="${escapeHtml(
               week.startISO
             )}">
@@ -36,6 +69,7 @@ export function openGroupSheet() {
                 <span class="pick-title">${weekRange(week.startISO, week.endISO)}${week.isCurrent ? ' · This week' : ''}</span>
                 <span class="pick-sub">${fmt(week.budget)}${week.spent > 0 ? ` · ${fmt(week.spent)} spent` : ''}</span>
               </span>
+              ${group ? `<span class="chip chip--accent pick-chip">Grouped</span>` : ''}
             </button>`;
           })
           .join('')}
@@ -51,7 +85,7 @@ export function openGroupSheet() {
       </div>
       <p class="field-error" data-error="group"></p>
       <div class="sheet-actions">
-        <button type="button" class="btn btn--ghost" data-cancel>Cancel</button>
+        <button type="button" class="btn btn--ghost" data-cancel>${hasGroups ? 'Done' : 'Cancel'}</button>
         <button type="button" class="btn btn--primary" data-confirm>Group weeks</button>
       </div>`;
 
@@ -63,6 +97,13 @@ export function openGroupSheet() {
         draw();
       });
     });
+    modal.body.querySelectorAll('[data-ungroup]').forEach((button) => {
+      button.addEventListener('click', () => {
+        actions.ungroup(button.dataset.ungroup);
+        draw();
+        toast('Group removed. Each week has its own budget again.');
+      });
+    });
     modal.body.querySelector('[data-cancel]').addEventListener('click', modal.close);
     modal.body.querySelector('[data-confirm]').addEventListener('click', () => {
       if (!enough) {
@@ -71,7 +112,8 @@ export function openGroupSheet() {
         return;
       }
       actions.groupWeeks(picked.map((week) => week.startISO));
-      modal.close();
+      selected.clear();
+      draw();
       toast(
         `Grouped ${picked.length} ${plural(picked.length, 'week', 'weeks')} · ${fmt(total - spent)} to spend together.`,
         { duration: 3600 }

@@ -22,6 +22,7 @@ export function renderWeek(root, state) {
   // the group, so the chips and progress follow the group's pot.
   const group = plan.currentGroup || null;
   const pool = group || week;
+  const spentShown = group ? group.spent : week.spent;
   const ratio = pool.budget > 0 ? pool.spent / pool.budget : pool.spent > 0 ? 1 : 0;
   const over = pool.left < 0;
 
@@ -61,8 +62,8 @@ export function renderWeek(root, state) {
     <div class="card summary">
       <div class="summary-top">
         <div>
-          <p class="label">Spent this week</p>
-          <p class="big" data-fx-money="week-spent" data-value="${week.spent}">${fmt(week.spent)}</p>
+          <p class="label">${group ? 'Spent in this group' : 'Spent this week'}</p>
+          <p class="big" data-fx-money="week-spent" data-value="${spentShown}">${fmt(spentShown)}</p>
         </div>
         <div class="summary-side">
           <span class="chip ${over ? 'chip--warn' : 'chip--accent'}">${

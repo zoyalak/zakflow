@@ -28,7 +28,8 @@ export function renderDashboard(root, state) {
   const pool = group || week;
   const ratio = pool.budget > 0 ? pool.spent / pool.budget : pool.spent > 0 ? 1 : 0;
   const over = pool.left < 0;
-  const daysLeft = daysInWeekLeft(week.endISO);
+  // In a group the wait runs to the end of the group, not just this week.
+  const daysLeft = daysInWeekLeft(pool.endISO);
   const recent = week.entries.slice(-3).reverse();
   const MASK = '\u2022\u2022\u2022\u2022\u2022\u2022';
   const hidden = {
