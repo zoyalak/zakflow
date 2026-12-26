@@ -15,12 +15,15 @@ export function renderWeeks(root, state) {
   const fmt = (value) => formatMoney(value, currency);
 
   const active = plan.weeks.filter((week) => !week.isPast);
-  const past = plan.weeks.filter((week) => week.isPast).reverse();
+  const pastAll = plan.weeks.filter((week) => week.isPast).reverse();
 
+  // Running groups include their finished weeks. Those weeks are shown inside
+  // the group, not in the locked past list.
   const groupByWeek = new Map();
   for (const group of plan.groups) {
     for (const week of group.weeks) groupByWeek.set(week.startISO, group);
   }
+  const past = pastAll.filter((week) => !groupByWeek.has(week.startISO));
 
   const banner = plan.overBudget
     ? `<div class="banner" role="alert">${icon('alert')}<div><strong>The money doesn't reach your end date.</strong> Each remaining week needs ${fmt(
@@ -66,14 +69,22 @@ export function renderWeeks(root, state) {
     const members = group.weeks
       .map((week) => {
         const weekRatio = week.budget > 0 ? week.spent / week.budget : week.spent > 0 ? 1 : 0;
+        const chip = week.isPast
+          ? `<span class="chip chip--muted">${icon('lock')}Final</span>`
+          : `<span class="chip ${week.isCurrent ? 'chip--accent' : 'chip--muted'}">${week.isCurrent ? 'Now' : 'Upcoming'}</span>`;
+        const note = week.isPast
+          ? 'final spend'
+          : week.isCurrent
+            ? `share ${fmt(week.budget)} · ${fmt(week.spent)} spent`
+            : `share ${fmt(week.budget)}`;
         return `<div class="wg-week ${week.isCurrent ? 'is-current' : ''}">
           <div class="wg-week-top">
             <span class="wg-week-range">${weekRange(week.startISO, week.endISO)}</span>
-            <span class="chip ${week.isCurrent ? 'chip--accent' : 'chip--muted'}">${week.isCurrent ? 'Now' : 'Upcoming'}</span>
+            ${chip}
           </div>
           <div class="wg-week-bottom">
             <span>${fmt(week.spent)} spent</span>
-            <span>share ${fmt(week.budget)}</span>
+            <span>${note}</span>
           </div>
           ${week.isCurrent ? progressBar(weekRatio, `tl-progress-${week.startISO}`, week.left < 0) : ''}
         </div>`;
@@ -136,7 +147,9 @@ export function renderWeeks(root, state) {
       past.length
         ? `<h2 class="timeline-title">Past weeks · locked</h2>
            <div class="timeline">${past.map(renderRow).join('')}</div>`
-        : `<p class="foot-hint">Past weeks appear here once this week is over, locked at their final spend.</p>`
+        : pastAll.length
+          ? ''
+          : `<p class="foot-hint">Past weeks appear here once this week is over, locked at their final spend.</p>`
     }
   </section>`;
 

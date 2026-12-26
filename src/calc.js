@@ -14,6 +14,10 @@
  * Spend less and `remaining` grows while the week count stays the same, so
  * every open week (this one too) gets a bigger share. Past weeks are never
  * recalculated: their money is already spent and their number is final.
+ *
+ * GROUPED WEEKS keep the per-week amount they had when the group started.
+ * The weeks outside the group split what is left, and the normal rule takes
+ * over again after the group's last week is over.
  */
 
 import { addDays, daysBetween, parseISO, startOfDay, startOfWeek, toISO } from './dates.js';
@@ -128,28 +132,39 @@ export function computePlan(state, today = new Date()) {
     }
   }
 
-  // 5. Week groups. Open weeks the user joined share one pot: their shares are
-  //    added together, so spending more in one week is covered by the other.
-  //    A grouped week that has already ended stays locked and drops out of the
-  //    pot; once only one open week is left, the group simply stops applying.
-  const groupByWeek = new Map();
-  for (const group of state?.groups || []) {
-    for (const key of group?.weekKeys || []) groupByWeek.set(key, group.id);
-  }
-  const groupedOpen = new Map();
-  for (const week of weeks) {
-    if (week.isPast) continue;
-    const id = groupByWeek.get(week.startISO);
-    if (!id) continue;
-    if (!groupedOpen.has(id)) groupedOpen.set(id, []);
-    groupedOpen.get(id).push(week);
-  }
+  // 5. Week groups. The weeks in a group share one pot. The pot keeps the
+  //    per-week amount it had when the group's first week started, so the
+  //    money to spend is not re-averaged while the group runs. A group lives
+  //    until its last week is over. Weeks outside a group split what the
+  //    groups do not hold, and the normal weekly split takes over again once
+  //    every week of the group has ended.
+  const weekByKey = new Map(weeks.map((week) => [week.startISO, week]));
+  const weeksLeftFrom = (start) => Math.max(1, Math.round(daysBetween(start, lastWeekStart) / 7) + 1);
   const groups = [];
-  for (const [id, members] of groupedOpen) {
-    if (members.length < 2) continue;
-    for (const week of members) week.groupId = id;
-    const budget = members.reduce((sum, week) => sum + week.budget, 0);
+  for (const stored of state?.groups || []) {
+    const id = stored?.id;
+    const members = [...new Set(stored?.weekKeys || [])]
+      .filter((key) => weekByKey.has(key))
+      .map((key) => weekByKey.get(key))
+      .sort((a, b) => a.start - b.start);
+    const open = members.filter((week) => !week.isPast);
+    if (members.length < 2 || open.length === 0) continue;
+
+    // The per-week amount: the normal share at the group's first week, or the
+    // normal share now while the group has not started yet.
+    const base = members[0].start > currentWeekStart ? currentWeekStart : members[0].start;
+    const spentBeforeBase = weeks
+      .filter((week) => week.start < base)
+      .reduce((sum, week) => sum + week.spent, 0);
+    const perWeek = (totalBalance - spentBeforeBase) / weeksLeftFrom(base);
+    const budget = perWeek * members.length;
     const spent = members.reduce((sum, week) => sum + week.spent, 0);
+
+    for (const week of open) {
+      week.groupId = id;
+      week.budget = perWeek;
+      week.left = perWeek - week.spent;
+    }
     groups.push({
       id,
       weeks: members,
@@ -157,13 +172,31 @@ export function computePlan(state, today = new Date()) {
       count: members.length,
       startISO: members[0].startISO,
       endISO: members[members.length - 1].endISO,
+      perWeek,
       budget,
       spent,
       left: budget - spent,
-      isCurrent: members.some((week) => week.isCurrent),
+      isCurrent: open.some((week) => week.isCurrent),
     });
   }
   groups.sort((a, b) => a.startISO.localeCompare(b.startISO));
+
+  // Weeks outside a group split what the groups do not hold into equal shares.
+  // Spending inside a past week of a running group is carried by that group,
+  // so only past spending outside running groups is taken off first.
+  const runningGroupKeys = new Set(groups.flatMap((group) => group.weekKeys));
+  const spentPastOutsideGroups = weeks
+    .filter((week) => week.isPast && !runningGroupKeys.has(week.startISO))
+    .reduce((sum, week) => sum + week.spent, 0);
+  const reservedBudget = groups.reduce((sum, group) => sum + group.budget, 0);
+  const freeWeeks = weeks.filter((week) => !week.isPast && !week.groupId);
+  const freeBudget = freeWeeks.length
+    ? (totalBalance - spentPastOutsideGroups - reservedBudget) / freeWeeks.length
+    : 0;
+  for (const week of freeWeeks) {
+    week.budget = freeBudget;
+    week.left = freeBudget - week.spent;
+  }
 
   const currentWeek = weeks.find((week) => week.isCurrent) || weeks[weeks.length - 1] || null;
   const currentGroup = currentWeek ? groups.find((group) => group.weeks.includes(currentWeek)) || null : null;

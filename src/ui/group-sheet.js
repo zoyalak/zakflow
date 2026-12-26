@@ -53,7 +53,9 @@ export function openGroupSheet() {
                        ${group.weeks
                          .map(
                            (week) => `<div class="group-member">
-                             <span>${weekRange(week.startISO, week.endISO)}${week.isCurrent ? ' · This week' : ''}</span>
+                             <span>${weekRange(week.startISO, week.endISO)}${
+                               week.isPast ? ' · Finished' : week.isCurrent ? ' · This week' : ''
+                             }</span>
                              <span>${fmt(week.budget)}${week.spent > 0 ? ` · ${fmt(week.spent)} spent` : ''}</span>
                            </div>`
                          )
