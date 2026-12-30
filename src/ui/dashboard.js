@@ -2,7 +2,7 @@
 
 import { computePlan } from '../calc.js';
 import { actions } from '../state.js';
-import { formatDay, formatDayYear, formatMoney, daysInWeekLeft, plural, weekRange } from '../utils.js';
+import { formatDay, formatDayYear, formatMoney, plural, timeLeftLabel, weekRange } from '../utils.js';
 import { toISO } from '../dates.js';
 import { animateMoney, animateProgress } from './fx.js';
 import { icon } from './icons.js';
@@ -29,7 +29,7 @@ export function renderDashboard(root, state) {
   const ratio = pool.budget > 0 ? pool.spent / pool.budget : pool.spent > 0 ? 1 : 0;
   const over = pool.left < 0;
   // In a group the wait runs to the end of the group, not just this week.
-  const daysLeft = daysInWeekLeft(pool.endISO);
+  const timeLeft = timeLeftLabel(pool.endISO);
   const recent = week.entries.slice(-3).reverse();
   const MASK = '\u2022\u2022\u2022\u2022\u2022\u2022';
   const hidden = {
@@ -75,7 +75,7 @@ export function renderDashboard(root, state) {
           <p class="eyebrow">${group ? `This week · ${group.count}-week group` : 'This week'}</p>
           <h2 class="week-range">${weekRange(pool.startISO, pool.endISO)}</h2>
         </div>
-        <span class="chip">${daysLeft === 0 ? 'Last day' : `${daysLeft} ${plural(daysLeft, 'day', 'days')} left`}</span>
+        <span class="chip" data-time-left>${timeLeft}</span>
       </div>
 
       <div class="week-left">
@@ -137,6 +137,18 @@ export function renderDashboard(root, state) {
       if (entry) openSpendingSheet(entry);
     });
   });
+
+  // Keep the days and hours chip fresh while the dashboard stays open.
+  const chip = root.querySelector('[data-time-left]');
+  if (chip) {
+    const timer = setInterval(() => {
+      if (!chip.isConnected) {
+        clearInterval(timer);
+        return;
+      }
+      chip.textContent = timeLeftLabel(pool.endISO);
+    }, 30000);
+  }
 }
 
 function placeholder(title, text) {

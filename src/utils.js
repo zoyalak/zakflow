@@ -1,6 +1,6 @@
 /** utils.js — formatting, parsing and small shared helpers. */
 
-import { MS_PER_DAY, parseISO, startOfDay } from './dates.js';
+import { MS_PER_DAY, addDays, parseISO, startOfDay } from './dates.js';
 
 export const CURRENCIES = [
   { code: 'USD', symbol: '$', name: 'US Dollar' },
@@ -93,6 +93,20 @@ export function weekRange(startISO, endISO) {
 export function daysInWeekLeft(endISO, today = new Date()) {
   const end = parseISO(endISO);
   return Math.max(0, Math.round((end.getTime() - startOfDay(today).getTime()) / MS_PER_DAY));
+}
+
+/** Time left until the end of the day on `endISO`, like "3 days 5 hours left". */
+export function timeLeftLabel(endISO, now = new Date()) {
+  const end = addDays(parseISO(endISO), 1);
+  const minutes = Math.max(0, Math.floor((end.getTime() - now.getTime()) / 60000));
+  const days = Math.floor(minutes / (60 * 24));
+  const hours = Math.floor((minutes % (60 * 24)) / 60);
+  const mins = minutes % 60;
+  if (days > 0 && hours > 0) return `${days} ${plural(days, 'day', 'days')} ${hours} ${plural(hours, 'hour', 'hours')} left`;
+  if (days > 0) return `${days} ${plural(days, 'day', 'days')} left`;
+  if (hours > 0) return `${hours} ${plural(hours, 'hour', 'hours')} left`;
+  if (mins > 0) return `${mins} ${plural(mins, 'minute', 'minutes')} left`;
+  return 'Almost up';
 }
 
 export function escapeHtml(value) {
