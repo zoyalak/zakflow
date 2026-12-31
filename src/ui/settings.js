@@ -1,9 +1,11 @@
 /** settings.js — currency, week start, appearance, backup and reset. */
 
-import { toISO } from '../dates.js';
+import { computePlan } from '../calc.js';
+import { isValidISO, toISO } from '../dates.js';
 import { actions } from '../state.js';
 import { buildBackup, readBackup } from '../storage.js';
-import { CURRENCIES, escapeHtml, formatMoney } from '../utils.js';
+import { CURRENCIES, escapeHtml, formatDayYear, formatMoney } from '../utils.js';
+import { setupDateField } from './date-field.js';
 import { icon } from './icons.js';
 import { confirmDialog } from './modal.js';
 import { toast } from './toast.js';
@@ -11,6 +13,9 @@ import { toast } from './toast.js';
 export function renderSettings(root, state) {
   const currency = state.settings.currency;
   const isDark = state.settings.theme === 'dark';
+  const fmt = (value) => formatMoney(value, currency);
+  const today = toISO(new Date());
+  const plan = computePlan(state);
 
   root.innerHTML = `<section class="view">
     <header class="view-head">
@@ -33,6 +38,18 @@ export function renderSettings(root, state) {
           ).join('')}
         </select>
       </div>
+    </div>
+
+    <div class="card">
+      <h2 class="card-title">End date</h2>
+      <p class="card-sub">The day this money should run out. A new date splits the money across the weeks left again.</p>
+      <div class="field">
+        <label class="field-label" for="set-end">Money ends on</label>
+        <input class="input input--date" id="set-end" type="date" min="${today}" value="${escapeHtml(state.endDate || '')}" />
+        <p class="field-error" data-error="end"></p>
+      </div>
+      <p class="end-preview" data-end-preview></p>
+      <button type="button" class="btn btn--primary btn--soft btn--block" data-save-end>${icon('calendar')} Update end date</button>
     </div>
 
     <div class="card row-card">
@@ -66,6 +83,43 @@ export function renderSettings(root, state) {
 
   root.querySelector('#set-currency').addEventListener('change', (event) => {
     actions.updateSettings({ currency: event.target.value });
+  });
+
+  const endInput = setupDateField(root.querySelector('#set-end'));
+  const endError = root.querySelector('[data-error="end"]');
+  const endPreview = root.querySelector('[data-end-preview]');
+  const paintEndPreview = () => {
+    const value = endInput.value;
+    if (!isValidISO(value) || value < today) {
+      endPreview.textContent = `Now ends ${formatDayYear(state.endDate)} · ${fmt(plan.weeklyBudget)} per week`;
+      return;
+    }
+    const next = computePlan({ ...state, endDate: value });
+    endPreview.textContent = `New weekly amount: ${fmt(next.weeklyBudget)} × ${next.weeksLeft} ${next.weeksLeft === 1 ? 'week' : 'weeks'} left`;
+  };
+  endInput.addEventListener('input', () => {
+    endError.textContent = '';
+    paintEndPreview();
+  });
+  endInput.addEventListener('change', () => {
+    endError.textContent = '';
+    paintEndPreview();
+  });
+  paintEndPreview();
+  root.querySelector('[data-save-end]').addEventListener('click', () => {
+    const value = endInput.value;
+    if (!isValidISO(value) || value < today) {
+      endError.textContent = 'Pick today or a later date.';
+      return;
+    }
+    if (value === state.endDate) {
+      toast('The end date is already ' + formatDayYear(value) + '.');
+      return;
+    }
+    actions.setEndDate(value);
+    toast(`End date set to ${formatDayYear(value)} · ${fmt(computePlan({ ...state, endDate: value }).weeklyBudget)} per week.`, {
+      duration: 4200,
+    });
   });
 
   root.querySelector('[data-theme-switch]').addEventListener('click', () => {

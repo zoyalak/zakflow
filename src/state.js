@@ -120,6 +120,11 @@ export const actions = {
     return reload;
   },
 
+  /** Move the day this money should end. The weekly split is worked out again. */
+  setEndDate(endDate) {
+    commit({ ...state, endDate });
+  },
+
   /** Pool the chosen weeks into one group. A week can only be in one group. */
   groupWeeks(weekKeys) {
     const chosen = [...new Set(weekKeys || [])].sort();
